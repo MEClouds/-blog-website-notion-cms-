@@ -1,8 +1,9 @@
 import { Client } from "@notionhq/client"
 import { NotionToMarkdown } from "notion-to-md"
+import { config } from "./config"
 
 const notion = new Client({
-  auth: process.env.NOTION_TOKEN,
+  auth: config.notion.token,
 })
 
 const n2m = new NotionToMarkdown({ notionClient: notion })
@@ -127,9 +128,32 @@ function extractAuthor(page: any): Author {
 
 async function convertNotionToMarkdown(pageId: string): Promise<string> {
   try {
-    const mdblocks = await n2m.pageToMarkdown(pageId)
-    const mdString = n2m.toMarkdownString(mdblocks)
-    return mdString?.parent || ""
+    // Add retry logic and better error handling for the clone issue
+    let retries = 3
+    while (retries > 0) {
+      try {
+        const mdblocks = await n2m.pageToMarkdown(pageId)
+        const mdString = n2m.toMarkdownString(mdblocks)
+        return mdString?.parent || ""
+      } catch (error: any) {
+        if (
+          error.message?.includes("Body has already been consumed") &&
+          retries > 1
+        ) {
+          console.warn(
+            `Retrying markdown conversion for page ${pageId}, attempts left: ${
+              retries - 1
+            }`
+          )
+          retries--
+          // Wait a bit before retrying
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          continue
+        }
+        throw error
+      }
+    }
+    return ""
   } catch (error) {
     console.error("Error converting Notion page to markdown:", error)
     return ""
@@ -236,9 +260,10 @@ export async function getAllPosts(filters?: {
   search?: string
 }): Promise<BlogPost[]> {
   try {
-    const databaseId = process.env.NOTION_DATABASE_ID
+    const databaseId = config.notion.databaseId
     if (!databaseId) {
-      throw new Error("NOTION_DATABASE_ID is not set")
+      console.error("NOTION_DATABASE_ID is not set")
+      return []
     }
 
     let filter: any = {
@@ -253,7 +278,7 @@ export async function getAllPosts(filters?: {
     }
 
     // Add category filter
-    if (filters?.category) {
+    if (filters?.category && filters.category !== "all") {
       filter.and.push({
         property: "Category",
         select: {
@@ -263,7 +288,7 @@ export async function getAllPosts(filters?: {
     }
 
     // Add tag filter
-    if (filters?.tag) {
+    if (filters?.tag && filters.tag !== "all") {
       filter.and.push({
         property: "Tags",
         multi_select: {
@@ -283,9 +308,17 @@ export async function getAllPosts(filters?: {
       ],
     })
 
-    const posts = await Promise.all(
-      response.results.map(transformNotionPageToBlogPost)
-    )
+    // Process posts with error handling for each individual post
+    const posts: BlogPost[] = []
+    for (const page of response.results) {
+      try {
+        const post = await transformNotionPageToBlogPost(page)
+        posts.push(post)
+      } catch (error) {
+        console.error(`Error processing post ${page.id}:`, error)
+        // Continue processing other posts instead of failing completely
+      }
+    }
 
     // Apply search filter if provided
     if (filters?.search) {
@@ -307,9 +340,10 @@ export async function getAllPosts(filters?: {
 
 export async function getFeaturedPosts(): Promise<BlogPost[]> {
   try {
-    const databaseId = process.env.NOTION_DATABASE_ID
+    const databaseId = config.notion.databaseId
     if (!databaseId) {
-      throw new Error("NOTION_DATABASE_ID is not set")
+      console.error("NOTION_DATABASE_ID is not set")
+      return []
     }
 
     const response = await notion.databases.query({

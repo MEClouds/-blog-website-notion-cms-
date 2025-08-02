@@ -1,7 +1,8 @@
 import { Suspense } from "react"
 import { BlogGrid } from "@/components/blog-grid"
-import { BlogFilters } from "@/components/blog-filters"
+import { BlogFiltersWrapper } from "@/components/blog-filters-wrapper"
 import { LoadingSpinner } from "@/components/loading-spinner"
+import { ErrorBoundary } from "@/components/error-boundary"
 import { DebugNotion } from "@/components/debug-notion"
 
 export const metadata = {
@@ -9,11 +10,8 @@ export const metadata = {
   description: "Browse all blog posts from our Notion CMS",
 }
 
-// Revalidate every 60 seconds
-export const revalidate = 60
-
-// For development: uncomment the line below to disable static generation
-// export const dynamic = 'force-dynamic'
+// Force dynamic rendering to handle search params
+export const dynamic = "force-dynamic"
 
 export default function BlogPage({
   searchParams,
@@ -31,11 +29,15 @@ export default function BlogPage({
         </p>
       </div>
 
-      <BlogFilters />
+      <ErrorBoundary>
+        <BlogFiltersWrapper />
+      </ErrorBoundary>
 
-      <Suspense fallback={<LoadingSpinner />}>
-        <BlogGrid searchParams={searchParams} />
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={<LoadingSpinner />}>
+          <BlogGrid searchParams={searchParams} />
+        </Suspense>
+      </ErrorBoundary>
     </div>
   )
 }

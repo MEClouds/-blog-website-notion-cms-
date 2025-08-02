@@ -13,7 +13,23 @@ interface BlogGridProps {
 }
 
 export async function BlogGrid({ searchParams }: BlogGridProps) {
-  const posts = await getAllPosts(searchParams)
+  let posts: any[] = []
+
+  try {
+    posts = await getAllPosts(searchParams)
+  } catch (error) {
+    console.error("Error loading posts:", error)
+    return (
+      <div className="text-center py-16">
+        <h3 className="text-2xl font-black mb-4 border-4 border-black dark:border-white inline-block px-4 py-2 bg-red-400 text-black transform -rotate-1">
+          ERROR LOADING POSTS
+        </h3>
+        <p className="text-muted-foreground">
+          There was an error loading the blog posts. Please try again later.
+        </p>
+      </div>
+    )
+  }
 
   if (posts.length === 0) {
     return (
@@ -21,7 +37,9 @@ export async function BlogGrid({ searchParams }: BlogGridProps) {
         <h3 className="text-2xl font-black mb-4 border-4 border-black dark:border-white inline-block px-4 py-2 bg-red-400 text-black transform -rotate-1">
           NO POSTS FOUND
         </h3>
-        <p className="text-muted-foreground">Try adjusting your filters or search terms.</p>
+        <p className="text-muted-foreground">
+          Try adjusting your filters or search terms.
+        </p>
       </div>
     )
   }
@@ -31,19 +49,36 @@ export async function BlogGrid({ searchParams }: BlogGridProps) {
       {posts.map((post, index) => (
         <Card
           key={post.id}
-          className={`border-4 border-black dark:border-white transform ${index % 3 === 0 ? "rotate-1" : index % 3 === 1 ? "-rotate-1" : "rotate-0"} hover:rotate-0 transition-transform hover:shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] dark:hover:shadow-[8px_8px_0px_0px_rgba(255,255,255,1)]`}
+          className={`border-4 border-black dark:border-white transform ${
+            index % 3 === 0
+              ? "rotate-1"
+              : index % 3 === 1
+              ? "-rotate-1"
+              : "rotate-0"
+          } hover:rotate-0 transition-transform hover:shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] dark:hover:shadow-[8px_8px_0px_0px_rgba(255,255,255,1)]`}
         >
           <CardContent className="p-0">
             {post.coverImage && (
               <div className="relative h-48 overflow-hidden">
-                <Image src={post.coverImage || "/placeholder.svg"} alt={post.title} fill className="object-cover" />
+                <Image
+                  src={post.coverImage || "/placeholder.svg"}
+                  alt={post.title}
+                  fill
+                  className="object-cover"
+                />
               </div>
             )}
             <div className="p-6">
               <div className="flex flex-wrap gap-2 mb-3">
-                <Badge className="bg-yellow-400 text-black border-2 border-black font-bold">{post.category}</Badge>
+                <Badge className="bg-yellow-400 text-black border-2 border-black font-bold">
+                  {post.category}
+                </Badge>
                 {post.tags.slice(0, 2).map((tag) => (
-                  <Badge key={tag} variant="outline" className="border-2 border-black dark:border-white font-bold">
+                  <Badge
+                    key={tag}
+                    variant="outline"
+                    className="border-2 border-black dark:border-white font-bold"
+                  >
                     {tag}
                   </Badge>
                 ))}
@@ -53,7 +88,9 @@ export async function BlogGrid({ searchParams }: BlogGridProps) {
                   {post.title}
                 </Link>
               </h3>
-              <p className="text-muted-foreground mb-4 line-clamp-3">{post.excerpt}</p>
+              <p className="text-muted-foreground mb-4 line-clamp-3">
+                {post.excerpt}
+              </p>
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
                   <Image
